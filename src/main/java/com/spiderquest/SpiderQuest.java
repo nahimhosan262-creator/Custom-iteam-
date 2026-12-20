@@ -21,9 +21,7 @@ import java.util.*;
 public class SpiderQuest extends JavaPlugin implements Listener {
 
     private NamespacedKey key;
-    private final Map<UUID, Long> cooldown2 = new HashMap<>();
-    private final Map<UUID, Long> cooldown3 = new HashMap<>();
-    private final Set<UUID> windProtection = new HashSet<>();
+     private final Set<UUID> windProtection = new HashSet<>();
 
     @Override
     public void onEnable() {
@@ -53,6 +51,19 @@ public class SpiderQuest extends JavaPlugin implements Listener {
         return mace;
     }
 
+    private String cooldownPath(int ability, UUID id) {
+        return "cooldowns.ability" + ability + "." + id;
+    }
+
+    private long getCooldown(int ability, UUID id) {
+        return getConfig().getLong(cooldownPath(ability, id), 0L);
+    }
+
+    private void setCooldown(int ability, UUID id, long readyAt) {
+        getConfig().set(cooldownPath(ability, id), readyAt);
+        saveConfig();
+    }
+
     private boolean isMace(ItemStack item) {
         if (item == null || item.getType() != Material.MACE
                 || !item.hasItemMeta()) return false;
@@ -67,6 +78,11 @@ public class SpiderQuest extends JavaPlugin implements Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command,
                              String label, String[] args) {
+
+        if (!sender.hasPermission("spiderquest.admin")) {
+            sender.sendMessage("§cYou don't have permission.");
+            return true;
+        }
 
         if (!(sender instanceof Player player)) {
             sender.sendMessage("Players only.");
@@ -101,12 +117,15 @@ public class SpiderQuest extends JavaPlugin implements Listener {
         }
 
         player.getInventory().addItem(createMace());
+        player.closeInventory();
         player.sendMessage("§aYou received §5Oblivion Crusher§a!");
     }
 
     // ABILITY 1: Right Click - Wind Burst
     @EventHandler
     public void onRightClick(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return;
+
         Action action = event.getAction();
 
         if (action != Action.RIGHT_CLICK_AIR
@@ -141,7 +160,7 @@ public class SpiderQuest extends JavaPlugin implements Listener {
             public void run() {
                 Player online = Bukkit.getPlayer(id);
 
-                if (online == null || !online.isOnline() || ticks++ >= 400) {
+                if (online == null || !online.isOnline() || ticks++ >= 1200) {
                     windProtection.remove(id);
                     cancel();
                     return;
@@ -169,11 +188,21 @@ public class SpiderQuest extends JavaPlugin implements Listener {
         }
     }
 
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        windProtection.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        windProtection.remove(event.getEntity().getUniqueId());
+    }
+
     // ABILITY 2: Shift + Right Click - 10 Lightning Strikes
     private void useAbility2(Player player) {
         UUID id = player.getUniqueId();
         long now = System.currentTimeMillis();
-        long ready = cooldown2.getOrDefault(id, 0L);
+        long ready = getCooldown(2, id);
 
         if (now < ready) {
             player.sendMessage("§cAbility 2 cooldown: "
@@ -181,7 +210,7 @@ public class SpiderQuest extends JavaPlugin implements Listener {
             return;
         }
 
-        cooldown2.put(id, now + 180000L);
+        setCooldown(2, id, now + 180000L);
 
         Block block = player.getTargetBlockExact(30);
         Location target;
@@ -230,7 +259,7 @@ public class SpiderQuest extends JavaPlugin implements Listener {
     private void useAbility3(Player caster) {
         UUID id = caster.getUniqueId();
         long now = System.currentTimeMillis();
-        long ready = cooldown3.getOrDefault(id, 0L);
+        long ready = getCooldown(3, id);
 
         if (now < ready) {
             caster.sendMessage("§cAbility 3 cooldown: "
@@ -238,7 +267,7 @@ public class SpiderQuest extends JavaPlugin implements Listener {
             return;
         }
 
-        cooldown3.put(id, now + 300000L);
+        setCooldown(3, id, now + 300000L);
         caster.sendMessage("§5§lABILITY 3 ACTIVATED!");
 
         for (Entity entity : caster.getNearbyEntities(5, 5, 5)) {

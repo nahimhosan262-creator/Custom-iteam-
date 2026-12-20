@@ -6,3 +6,8 @@ commands:
   tools:
     description: Open SpiderQuest tools GUI
     usage: /tools give
+
+permissions:
+  spiderquest.admin:
+    description: Allows access to SpiderQuest admin commands
+    default: op
