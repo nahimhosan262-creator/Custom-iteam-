@@ -1,0 +1,8 @@
+name: SpiderQuest
+version: 1.0.0
+main: com.spiderquest.SpiderQuest
+api-version: '1.21'
+commands:
+  tools:
+    description: Open SpiderQuest tools GUI
+    usage: /tools give
